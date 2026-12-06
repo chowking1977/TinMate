@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#dd6430">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="听伴">
+<title>听伴 · 手机版</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/study.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">听</div>
+      <div>
+        <h1>听伴 <span>手机版</span></h1>
+        <p>离线精听 · 随身练</p>
+      </div>
+    </div>
+    <button class="icon-btn" id="themeBtn" title="切换主题">◐</button>
+  </header>
+
+  <main class="views" id="views">
+    <section class="view active" id="view-home"></section>
+    <section class="view" id="view-library"></section>
+    <section class="view" id="view-vocab"></section>
+    <section class="view" id="view-stats"></section>
+    <section class="view" id="view-settings"></section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-nav="home"><span>◉</span>首页</button>
+    <button class="tab" data-nav="library"><span>▤</span>课程</button>
+    <button class="tab" data-nav="vocab"><span>▣</span>生词</button>
+    <button class="tab" data-nav="stats"><span>◫</span>数据</button>
+    <button class="tab" data-nav="settings"><span>⚙</span>设置</button>
+  </nav>
+</div>
+
+<!-- 学习页 -->
+<div class="study" id="study" hidden>
+  <header class="study-head">
+    <button class="icon-btn" id="studyBack" title="返回">←</button>
+    <div class="st-title">
+      <h2 id="stTitle">课程</h2>
+      <p id="stMeta"></p>
+    </div>
+    <button class="icon-btn" id="stStar" title="收藏">☆</button>
+  </header>
+
+  <div class="steps" id="steps">
+    <button class="step active" data-step="0">盲听</button>
+    <button class="step" data-step="1">精听</button>
+    <button class="step" data-step="2">跟读</button>
+    <button class="step" data-step="3">听写</button>
+    <button class="step" data-step="4">复盘</button>
+  </div>
+
+  <div class="study-scroll" id="studyScroll">
+    <article class="now-card">
+      <div class="now-top"><span class="badge" id="nowBadge">正在播放</span><span class="muted" id="stHint"></span></div>
+      <div class="now-en" id="nowEn"></div>
+      <div class="now-zh" id="nowZh"></div>
+      <div class="now-note" id="nowNote"></div>
+      <div class="now-tools">
+        <button class="chip" id="btnSub">双语</button>
+        <button class="chip" id="btnVoice">Aria · 美音</button>
+      </article>
+
+    <section class="player-card">
+      <input class="seek" type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="播放进度">
+      <div class="time-row"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+      <div class="controls">
+        <button class="ctrl" id="btnPrev" aria-label="上一句">⏮</button>
+        <button class="ctrl play" id="btnPlay" aria-label="播放">▶</button>
+        <button class="ctrl" id="btnNext" aria-label="下一句">⏭</button>
+      </div>
+      <div class="player-tools">
+        <button class="chip on" id="btnHold">单句停</button>
+        <button class="chip" id="btnLoop">循环本句</button>
+        <button class="chip" id="btnSpeed">1.0x</button>
+      </div>
+    </section>
+
+    <section class="panel" id="shadowPanel" hidden></section>
+    <section class="panel" id="dictationPanel" hidden></section>
+    <section class="panel" id="reviewPanel" hidden></section>
+
+    <div class="list-head"><h3>逐句字幕</h3><span class="muted" id="cueCount"></span></div>
+    <div class="cue-list" id="cueList"></div>
+  </div>
+</div>
+<audio id="audio" preload="metadata" playsinline></audio>
+
+<div class="sheet-mask" id="sheetMask" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/study.js"></script>
+<script src="js/study-extra.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# ---- 构建产物 ----
+dist/
+build/
+
+# ---- 离线模型（体积大，不入库）----
+tinmate_local/models/
+
+# ---- 运行数据 ----
+tinmate_local/data/
+*.db
+*.sqlite3
+*.log
+
+# ---- 临时导出 / 中间产物 ----
+tinmate_local/demo_data/_tts/
+exports/
+export/
+tmp/
+temp/
+
+# ---- 签名与密钥（敏感，不入库）----
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+secrets.*
+tingmate_secrets*
+
+# ---- 系统与编辑器 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

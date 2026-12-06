@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>听伴 · 本地版 | TingMate Local</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/app.css">
+<script>
+  try { var t = localStorage.getItem('tingmate_theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">听</div>
+      <div class="brand-text">
+        <h1>听伴 <span>本地版</span></h1>
+        <p>TingMate Local · 离线精听练习</p>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-nav="home">首页</button>
+      <button class="nav-item" data-nav="library">课程库</button>
+      <button class="nav-item" data-nav="vocab">生词本</button>
+      <button class="nav-item" data-nav="stats">学习数据</button>
+      <button class="nav-item" data-nav="settings">设置</button>
+    </nav>
+    <div class="top-actions">
+      <div class="theme-dots" id="themeDots" title="切换主题">
+        <button data-theme="light" class="dot light" title="纸白"></button>
+        <button data-theme="warm" class="dot warm" title="暖沙"></button>
+        <button data-theme="dark" class="dot dark" title="夜间"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- 首页 -->
+    <section class="view active" id="view-home">
+      <div class="home-hero" id="homeHero"></div>
+      <div class="kpi-row" id="homeKpis"></div>
+      <div class="home-grid">
+        <div>
+          <div class="section-head"><h2>继续学习</h2><button class="link" data-goto="library">全部课程 →</button></div>
+          <div class="continue-card" id="homeContinue"></div>
+          <div class="section-head"><h2>课程库</h2><span class="muted" id="homeRecentCount"></span></div>
+          <div class="lesson-grid" id="homeRecent"></div>
+        </div>
+        <aside class="side-col">
+          <div class="panel">
+            <div class="panel-head"><h3>今日节奏</h3><span class="pill" id="homeGoalPill">目标 20 分钟</span></div>
+            <div class="goal-ring-wrap" id="homeGoal"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>学习提示</h3></div>
+            <div class="tip-list">
+              <div class="tip"><b>1</b> 盲听一遍，先抓大意，不急着看字幕</div>
+              <div class="tip"><b>2</b> 精听逐句循环，把连读弱读听清</div>
+              <div class="tip"><b>3</b> 跟读录音，用本地评分对比差距</div>
+              <div class="tip"><b>4</b> 睡前用“复习”播单再磨一遍耳朵</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 课程库 -->
+    <section class="view" id="view-library">
+      <div class="section-head big">
+        <div><h2>课程库</h2><p class="muted">上传一段文字就能自动生成课程与语音，也可以导入现成的音频与字幕。</p></div>
+        <div class="head-actions">
+          <button class="btn ghost" id="btnBatchImport">批量导入音频</button>
+          <button class="btn ghost" id="btnImport">导入音频</button>
+          <button class="btn primary" id="btnTextImport">＋ 文字生成课程</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input class="input search" id="libSearch" placeholder="搜索课程标题、简介、标签…">
+        <select class="input" id="libSeries"><option value="">全部系列</option></select>
+        <select class="input" id="libLevel">
+          <option value="">全部难度</option><option>入门</option><option>进阶</option><option>高阶</option>
+        </select>
+        <select class="input" id="libSort">
+          <option value="recent">最近添加</option>
+          <option value="progress">学习进度</option>
+          <option value="duration">时长优先</option>
+          <option value="title">标题排序</option>
+        </select>
+        <span class="muted" id="libCount"></span>
+      </div>
+      <div class="lesson-grid" id="libGrid"></div>
+      <div class="empty" id="libEmpty" hidden>
+        <div class="empty-icon">🎧</div>
+        <h3>还没有课程</h3>
+        <p>点击右上角“导入课程”，选择一段音频（可附 SRT/LRC 字幕）即可开始。</p>
+      </div>
+    </section>
+
+    <!-- 生词本 -->
+    <section class="view" id="view-vocab">
+      <div class="section-head big">
+        <div><h2>生词本</h2><p class="muted">学习中点词即可查询并入册，支持翻卡复习。</p></div>
+        <div class="head-actions">
+          <button class="btn ghost" id="btnFlash">翻卡复习</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input class="input search" id="vocabSearch" placeholder="搜索单词或释义…">
+        <span class="muted" id="vocabCount"></span>
+      </div>
+      <div class="vocab-list" id="vocabList"></div>
+      <div class="empty" id="vocabEmpty" hidden>
+        <div class="empty-icon">📒</div>
+        <h3>生词本还是空的</h3>
+        <p>在学习页点击不认识的单词，会弹出本地词典，可一键加入生词本。</p>
+      </div>
+    </section>
+
+    <!-- 学习数据 -->
+    <section class="view" id="view-stats">
+      <div class="section-head big"><div><h2>学习数据</h2><p class="muted">全部统计都在本地生成，不上传任何数据。</p></div></div>
+      <div class="kpi-row" id="statsKpis"></div>
+      <div class="panel">
+        <div class="panel-head"><h3>学习日历</h3><span class="muted">最近 10 周 · 颜色越深学习越久</span></div>
+        <div class="heatmap" id="heatmap"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>近 14 天学习时长</h3><span class="muted" id="statsGoal"></span></div>
+        <div class="bar-chart" id="barChart"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>系列进度</h3></div>
+        <div class="series-list" id="seriesList"></div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="view" id="view-settings">
+      <div class="section-head big"><div><h2>设置</h2><p class="muted">所有偏好保存在本地数据库。</p></div></div>
+      <div class="settings-grid">
+        <div class="panel">
+          <div class="panel-head"><h3>播放与学习</h3></div>
+          <div class="form-row"><label>默认倍速</label>
+            <select class="input" id="setSpeed">
+              <option value="0.6">0.6x</option><option value="0.75">0.75x</option><option value="0.9">0.9x</option>
+              <option value="1">1.0x</option><option value="1.1">1.1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
+            </select>
+          </div>
+          <div class="form-row"><label>句循环次数</label><input class="input" id="setLoopCount" type="number" min="1" max="5" step="1"></div>
+          <div class="form-row"><label>句间停顿（秒）</label><input class="input" id="setLoopGap" type="number" min="0" max="5" step="0.2"></div>
+          <div class="form-row"><label>字幕默认显示</label>
+            <select class="input" id="setSubMode">
+              <option value="bilingual">双语</option><option value="en">仅英文</option>
+              <option value="zh">仅中文</option><option value="hidden">隐藏</option>
+            </select>
+          </div>
+          <div class="form-row"><label>每日目标（分钟）</label><input class="input" id="setGoal" type="number" min="5" max="120" step="5"></div>
+          <div class="form-row"><label>原音音色</label>
+            <select class="input" id="setVoice"></select>
+          </div>
+          <p class="muted small" id="voiceDesc">切换后新打开的课程使用该音色，已打开的课程可在学习页右上角切换。</p>
+          <div class="btn-row"><button class="btn ghost" id="btnVoicePreview">试听这个声音</button></div>
+          <button class="btn primary" id="btnSaveSettings">保存设置</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>离线识别</h3><span class="pill" id="asrPill">检测中</span></div>
+          <p class="muted small" id="asrPath"></p>
+          <p class="muted small">字幕自动生成与跟读评分使用 Vosk 本地模型，完全离线。若未安装模型，可把 <code>vosk-model-small-en-us-0.15</code> 文件夹放入程序目录的 <code>models/</code> 下。</p>
+          <button class="btn ghost" id="btnRefreshAsr">重新检测</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>数据管理</h3></div>
+          <p class="muted small" id="dataPath"></p>
+          <div class="btn-row">
+            <button class="btn ghost" id="btnBackup">导出学习数据</button>
+            <button class="btn ghost" id="btnRestore">导入备份</button>
+            <button class="btn ghost" id="btnResetProgress">清空学习记录</button>
+            <button class="btn danger" id="btnResetAll">恢复演示课程</button>
+          </div>
+          <p class="muted small">备份为 JSON 文件，包含课程信息、字幕、生词与学习记录，不含音频原文件。</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>关于</h3></div>
+          <p class="muted small">听伴 · 本地版（TingMate Local）是一个离线学习工具，界面与流程参照 TingMate 的精听思路实现，课程内容为原创演示，不含原版版权素材。</p>
+          <p class="muted small">技术栈：Python + Flask + SQLite + Vosk + ffmpeg，全部在本机运行。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 学习页 -->
+<div class="study" id="study" hidden>
+  <div class="study-top">
+    <button class="icon-btn" id="studyBack" title="返回">←</button>
+    <div class="study-title">
+      <h2 id="studyTitle">课程</h2>
+      <p id="studyMeta" class="muted"></p>
+    </div>
+    <div class="study-actions">
+      <button class="icon-btn" id="studyStar" title="收藏">☆</button>
+      <button class="icon-btn" id="studyEdit" title="编辑字幕">✎</button>
+      <select class="input study-voice" id="studyVoice" title="切换原音音色"></select>
+      <span class="study-pct" id="studyPct">0%</span>
+    </div>
+  </div>
+
+  <div class="steps" id="steps">
+    <button class="step active" data-step="0"><b>1</b><span>盲听<em>不看字幕</em></span></button>
+    <button class="step" data-step="1"><b>2</b><span>精听<em>逐句讲解</em></span></button>
+    <button class="step" data-step="2"><b>3</b><span>跟读<em>录音评分</em></span></button>
+    <button class="step" data-step="3"><b>4</b><span>听写<em>听音填空</em></span></button>
+    <button class="step" data-step="4"><b>5</b><span>复盘<em>整段评分</em></span></button>
+  </div>
+
+  <div class="study-body">
+    <div class="player-col">
+      <div class="wave-card">
+        <div class="wave-box" id="waveBox">
+          <canvas id="wave"></canvas>
+          <div class="wave-cursor" id="waveCursor"></div>
+        </div>
+        <div class="time-row"><span id="curTime">0:00</span><span id="loopHint"></span><span id="durTime">0:00</span></div>
+      </div>
+
+      <div class="now-card" id="nowCard">
+        <div class="now-badge" id="nowBadge">正在播放</div>
+        <div class="now-en" id="nowEn"></div>
+        <div class="now-zh" id="nowZh"></div>
+        <div class="now-note" id="nowNote"></div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-main">
+          <button class="ctrl-btn" id="btnPrev" title="上一句">⏮</button>
+          <button class="play-btn" id="btnPlay" title="播放/暂停">▶</button>
+          <button class="ctrl-btn" id="btnNext" title="下一句">⏭</button>
+          <button class="ctrl-btn text" id="btnSpeed">1.0x</button>
+          <button class="ctrl-btn text" id="btnHold" title="单句播放：这一句播完自动暂停">单句停</button>
+        </div>
+        <div class="ctrl-sub">
+          <button class="chip-btn" id="btnLoopCue" title="单句循环">↻ 单句</button>
+          <button class="chip-btn" id="btnLoopAll" title="整课循环">∞ 整课</button>
+          <button class="chip-btn" id="btnAB" title="A-B 循环">A-B</button>
+          <button class="chip-btn" id="btnSleep" title="定时停止">⏱ 定时</button>
+          <button class="chip-btn" id="btnSub" title="字幕显示">双语</button>
+        </div>
+      </div>
+
+      <div class="shadow-panel" id="shadowPanel" hidden>
+        <div class="shadow-head"><h3>跟读评分</h3><span class="muted small">录音只在本机处理</span></div>
+        <div class="shadow-target" id="shadowTarget">当前句：—</div>
+        <div class="rec-box">
+          <canvas id="shadowWave" class="rec-wave"></canvas>
+          <div class="rec-timer" id="shadowTimer">待录音 · 上限 15 秒</div>
+        </div>
+        <div class="shadow-actions">
+          <button class="btn primary" id="btnRecord">● 开始录音</button>
+          <button class="btn ghost" id="btnPlayCue">▶ 原声</button>
+          <button class="btn ghost" id="btnPlayMine" disabled>▶ 我的录音</button>
+        </div>
+        <div class="shadow-result" id="shadowResult"></div>
+      </div>
+
+      <div class="learn-panel" id="dictPanel" hidden>
+        <div class="lp-head">
+          <h3>听写练习</h3>
+          <div class="seg" id="dictModes">
+            <button class="chip-btn on" data-mode="blank">关键词填空</button>
+            <button class="chip-btn" data-mode="full">全句听写</button>
+          </div>
+        </div>
+        <div class="lp-sub"><span id="dictIndex">第 1 / 8 句</span><span id="dictScore">本句 0 分 · 平均 0 分</span></div>
+        <div class="dict-line" id="dictLine"></div>
+        <div class="dict-hint muted small" id="dictHint">先点播放，听到空出的词再填写</div>
+        <div class="dict-input-wrap" id="dictFullWrap" hidden>
+          <input class="input" id="dictFullInput" placeholder="写下你听到的整句…" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="lp-actions">
+          <button class="btn ghost" id="dictPlay">▶ 播放本句</button>
+          <button class="btn primary" id="dictSubmit">提交批改</button>
+          <button class="btn ghost" id="dictNext" disabled>下一句 →</button>
+          <button class="btn ghost" id="dictRestart" hidden>再练一遍</button>
+        </div>
+        <div class="dict-feedback" id="dictFeedback"></div>
+        <div class="dict-summary" id="dictSummary" hidden></div>
+      </div>
+
+      <div class="learn-panel" id="reviewPanel" hidden>
+        <div class="lp-head"><h3>整段复盘</h3><span class="pill">全文录音 · 本机评分</span></div>
+        <p class="muted small">从第一句开始完整朗读整段对话，停止后给出总分、逐句覆盖率与最需要补练的句子。</p>
+        <div class="rec-box">
+          <canvas id="reviewWave" class="rec-wave"></canvas>
+          <div class="rec-timer" id="reviewTimer">待录音 · 上限 90 秒</div>
+        </div>
+        <div class="lp-actions">
+          <button class="btn primary" id="rvRecord">● 开始整段录音</button>
+          <button class="btn ghost" id="rvPlayMine" disabled>▶ 我的录音</button>
+          <button class="btn ghost" id="rvPlayAll">▶ 原声全文</button>
+          <button class="chip-btn" id="rvLoop">∞ 整课循环</button>
+        </div>
+        <div class="review-result" id="reviewResult"></div>
+      </div>
+
+      <div class="lesson-info panel" id="lessonInfo">
+        <div class="panel-head"><h3>本课重点</h3><span class="muted small">点击关键词可查词</span></div>
+        <p class="muted small" id="infoIntro"></p>
+        <div class="kw-row" id="infoKeywords"></div>
+        <div class="shortcut-tips">快捷键：空格 播放/暂停 · ← → 切句 · L 单句循环 · Esc 退出</div>
+      </div>
+    </div>
+
+    <aside class="cue-col">
+      <div class="cue-head">
+        <h3>字幕</h3>
+        <span class="muted" id="cueCount"></span>
+        <button class="link" id="btnEditCues">编辑</button>
+      </div>
+      <div class="cue-list" id="cueList"></div>
+    </aside>
+  </div>
+  <audio id="audio" preload="metadata"></audio>
+  <audio id="mine" preload="none"></audio>
+</div>
+
+<div class="countdown" id="countdown" hidden>
+  <span id="countdownNum">3</span>
+  <p>准备朗读</p>
+</div>
+
+<div class="modal-mask" id="modalMask" hidden>
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="restoreFile" accept=".json" hidden>
+
+<script src="/static/js/core.js"></script>
+<script src="/static/js/pages.js"></script>
+<script src="/static/js/study.js"></script>
+</body>
+</html>

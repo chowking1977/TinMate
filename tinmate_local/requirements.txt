@@ -1,0 +1,7 @@
+Flask>=3.0
+vosk>=0.3.45
+imageio-ffmpeg>=0.6
+mutagen>=1.47
+pyinstaller>=6.10
+# 文字生成课程的语音合成（运行时需要；断网时回退 Windows 系统语音）
+edge-tts>=7.0
