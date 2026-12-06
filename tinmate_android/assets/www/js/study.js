@@ -21,8 +21,6 @@ const Study = {
   raf: null,
   hintTimer: null,
   rec: null,
-  recognition: null,
-  transcript: "",
   shadowUrl: null,
   reviewUrl: null,
 };
@@ -42,8 +40,6 @@ Study.open = function (lessonId) {
   Study.pending = 0;
   Study.saveTick = 0;
   Study.rec = null;
-  Study.recognition = null;
-  Study.transcript = "";
   applyVoice(Study.voice, false);
   const pr = progressOf(lesson.id);
   Study.idx = Math.min(Math.max(0, Number(pr.lastCue) || 0), Study.cues.length - 1);

@@ -7,6 +7,7 @@ function renderShadowPanel() {
     <div class="panel-card">
       <h3>跟读当前句</h3>
       <p class="tip" id="shadowTarget"></p>
+      <p class="tip">录音后与这句原声做本地声学对比，给出音形相似、节奏与完整度评分。</p>
       <div class="rec-wrap">
         <button class="rec-btn" id="recBtn">录音</button>
         <div>
@@ -56,10 +57,11 @@ function beginRecording(stream, kind, maxSec) {
     toast("录音初始化失败");
     return;
   }
-  Study.transcript = "";
-  Study.recognition = startRecognition();
   const started = Date.now();
-  Study.rec = { kind, recorder, chunks: [], stream, started, maxSec, timer: null, timeout: null, stopping: false, discard: false };
+  Study.rec = {
+    kind, recorder, chunks: [], stream, started, maxSec, cueIndex: Study.idx,
+    timer: null, timeout: null, stopping: false, discard: false,
+  };
   recorder.ondataavailable = (e) => { if (e.data && e.data.size) Study.rec.chunks.push(e.data); };
   recorder.onstop = () => finishRecording();
   recorder.start(500);
@@ -93,26 +95,6 @@ function setRecUI(kind, recording) {
   }
 }
 
-function startRecognition() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-  try {
-    const rec = new SR();
-    rec.lang = "en-US";
-    rec.interimResults = false;
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = (e) => {
-      try { Study.transcript = (e.results[0][0].transcript || "").trim(); } catch (err) { /* noop */ }
-    };
-    rec.onerror = () => { /* 识别不可用时退回人工对比 */ };
-    rec.start();
-    return rec;
-  } catch (e) {
-    return null;
-  }
-}
-
 function stopRecording(silent) {
   const rec = Study.rec;
   if (!rec || rec.stopping) return;
@@ -121,10 +103,6 @@ function stopRecording(silent) {
   clearInterval(rec.timer);
   clearTimeout(rec.timeout);
   if (!silent) setRecUI(rec.kind, false);
-  if (Study.recognition) {
-    try { Study.recognition.stop(); } catch (e) { /* noop */ }
-    Study.recognition = null;
-  }
   try {
     if (rec.recorder.state !== "inactive") rec.recorder.stop();
     else finishRecording();
@@ -144,62 +122,143 @@ function finishRecording() {
   const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType || "audio/webm" });
   const url = URL.createObjectURL(blob);
   Study.rec = null;
-  setTimeout(() => waitTranscript((transcript) => {
-    if (rec.kind === "shadow") showShadowResult(url, seconds, transcript);
-    else showReviewResult(url, seconds);
-  }), 500);
+  if (rec.kind === "shadow") runShadowAnalysis(blob, rec.cueIndex, url, seconds);
+  else runReviewAnalysis(blob, url, seconds);
 }
 
-function waitTranscript(done) {
-  let tries = 0;
-  const timer = setInterval(() => {
-    tries += 1;
-    if (Study.transcript || tries >= 8) {
-      clearInterval(timer);
-      done(Study.transcript || "");
-    }
-  }, 250);
-}
-
-function showShadowResult(url, seconds, transcript) {
-  if (Study.shadowUrl) URL.revokeObjectURL(Study.shadowUrl);
-  Study.shadowUrl = url;
-  const cue = Study.cues[Study.idx];
-  if (!cue) return;
-  const target = normalizeWords(cue.en);
-  let score = null;
-  let feedback = "";
-  if (transcript) {
-    const items = alignWords(target, normalizeWords(transcript));
-    score = scoreItems(items, target.length);
-    feedback = feedbackHtml(items);
-    const pr = progressOf(Study.lesson.id);
-    pr.bestShadow = Math.max(pr.bestShadow || 0, score);
-    saveState();
+function runShadowAnalysis(blob, cueIndex, url, seconds) {
+  const box = $("#recResult");
+  if (!box) return;
+  box.innerHTML = `<div class="score-box"><p>正在与本地原声对比评分…</p></div>
+    <audio class="mine" controls src="${url}"></audio>`;
+  if (!window.TMScore) {
+    showShadowResult(url, seconds, null, cueIndex, "当前版本缺少评分模块，请重新安装 APP");
+    return;
   }
-  $("#recResult").innerHTML = `
-    <div class="score-box">
-      <div class="score">${score == null ? "—" : score}<small>${score == null ? "" : "分"}</small></div>
-      <p>${score == null
-        ? "没有获取到语音识别结果，可回放自己的录音与原句对比。"
-        : `录音 ${fmtTime(seconds)} · 目标句 ${target.length} 个词`}</p>
-      ${feedback}
-    </div>
-    <audio class="mine" controls src="${url}"></audio>`;
+  window.TMScore.analyzeShadow(Study.lesson, Study.voice, cueIndex, blob)
+    .then((res) => showShadowResult(url, seconds, res, cueIndex, ""))
+    .catch((err) => showShadowResult(url, seconds, null, cueIndex, (err && err.message) || "评分失败"));
 }
 
-function showReviewResult(url, seconds) {
-  if (Study.reviewUrl) URL.revokeObjectURL(Study.reviewUrl);
-  Study.reviewUrl = url;
-  const total = Math.max(1, Study.lesson ? Study.lesson.duration : 1);
-  const coverage = Math.min(100, Math.round((seconds / total) * 100));
-  $("#reviewResult").innerHTML = `
-    <div class="score-box">
-      <div class="score">${fmtTime(seconds)}<small>录音时长</small></div>
-      <p>整段覆盖率约 ${coverage}%（录音时长 / 原音时长估算）</p>
-      <p>回放时可以对照逐句字幕，找出卡顿和连读问题。</p>
-    </div>
+function showShadowResult(url, seconds, res, cueIndex, error) {
+  if (Study.shadowUrl && Study.shadowUrl !== url) URL.revokeObjectURL(Study.shadowUrl);
+  Study.shadowUrl = url;
+  const box = $("#recResult");
+  if (!box || !Study.lesson) return;
+  const cue = Study.cues[cueIndex] || Study.cues[Study.idx];
+  let html = "";
+  if (res && res.ok) {
+    const pr = progressOf(Study.lesson.id);
+    pr.bestShadow = Math.max(pr.bestShadow || 0, res.score);
+    saveState();
+    html = `
+      <div class="score-box">
+        <div class="score">${res.score}<small>分 · 历史最佳 ${Math.round(pr.bestShadow || 0)}</small></div>
+        ${dimsHtml(res.dims)}
+        ${segmentsHtml(res.segments)}
+        <p>录音 ${fmtTime(seconds)} · 音形相似 ${Math.round(res.meanSim * 100)}% · 内容覆盖 ${Math.round(res.coverage * 100)}%</p>
+        ${tipsHtml(res.tips)}
+      </div>`;
+  } else {
+    html = `
+      <div class="score-box">
+        <div class="score">—<small>暂未评分</small></div>
+        <p>${esc(error || "评分失败")}</p>
+        <p>可以回放录音${cue ? `，对照「${esc(cue.en)}」检查读音` : "与原句对比"}。</p>
+      </div>`;
+  }
+  box.innerHTML = `${html}<audio class="mine" controls src="${url}"></audio>`;
+}
+
+function runReviewAnalysis(blob, url, seconds) {
+  const box = $("#reviewResult");
+  if (!box) return;
+  box.innerHTML = `<div class="score-box"><p>正在与整段原声对比，长录音需要几秒…</p></div>
     <audio class="mine" controls src="${url}"></audio>`;
+  if (!window.TMScore) {
+    showReviewResult(url, seconds, null, "当前版本缺少评分模块，请重新安装 APP");
+    return;
+  }
+  window.TMScore.analyzeReview(Study.lesson, Study.voice, blob)
+    .then((res) => {
+      if (!Study.lesson) return;
+      const pr = progressOf(Study.lesson.id);
+      pr.completed = true;
+      pr.listened = Math.max(pr.listened || 0, Study.lesson.duration || 0);
+      pr.bestShadow = Math.max(pr.bestShadow || 0, res.score);
+      saveState();
+      showReviewResult(url, seconds, res, "");
+      toast("整段复盘完成，本课已标记完成");
+      renderHome();
+    })
+    .catch((err) => showReviewResult(url, seconds, null, (err && err.message) || "评分失败"));
+}
+
+function showReviewResult(url, seconds, res, error) {
+  if (Study.reviewUrl && Study.reviewUrl !== url) URL.revokeObjectURL(Study.reviewUrl);
+  Study.reviewUrl = url;
+  const box = $("#reviewResult");
+  if (!box) return;
+  let html = "";
+  if (res && res.ok) {
+    const weak = res.cue_coverage
+      .filter((c) => c.coverage < 70)
+      .sort((a, b) => a.coverage - b.coverage)
+      .slice(0, 3);
+    html = `
+      <div class="score-box">
+        <div class="score">${res.score}<small>分 · 历史最佳 ${Math.round(progressOf(Study.lesson.id).bestShadow || 0)}</small></div>
+        ${dimsHtml(res.dims)}
+        <p>录音 ${fmtTime(seconds)} · 整段内容覆盖率 ${res.avgCoverage}% · 音形相似 ${Math.round(res.meanSim * 100)}%</p>
+        ${tipsHtml(res.tips)}
+        ${weak.length ? `<div class="rv-weak">${weak.map((c) => `
+          <div class="rv-weak-item">
+            <span class="rv-cov">${c.coverage}%</span>
+            <span class="rv-text">${esc(c.text)}</span>
+            <button class="link" data-review-jump="${c.idx}">去练这句</button>
+          </div>`).join("")}</div>` : `<p>每一句都覆盖得很好，可以换下一课了。</p>`}
+      </div>`;
+  } else {
+    html = `
+      <div class="score-box">
+        <div class="score">—<small>暂未评分</small></div>
+        <p>${esc(error || "评分失败")}</p>
+        <p>可以回放录音，对照逐句字幕检查卡顿和连读。</p>
+      </div>`;
+  }
+  box.innerHTML = `${html}<audio class="mine" controls src="${url}"></audio>`;
+  $$("#reviewResult [data-review-jump]").forEach((btn) => {
+    btn.onclick = () => {
+      seekCue(Number(btn.dataset.reviewJump), false);
+      setStep(1);
+    };
+  });
+}
+
+/* ---------------- 评分结果小部件 ---------------- */
+function dimsHtml(dims) {
+  if (!dims) return "";
+  return `<div class="score-bars">
+    ${scoreBar("音形相似", dims.similarity)}
+    ${scoreBar("节奏匹配", dims.rhythm)}
+    ${scoreBar("完整度", dims.completeness)}
+    ${dims.content == null ? "" : scoreBar("内容匹配", dims.content)}
+  </div>`;
+}
+function scoreBar(label, value) {
+  const v = Math.max(0, Math.min(100, Number(value) || 0));
+  return `<div class="sbar"><span>${label}</span><div class="track"><i style="width:${v}%"></i></div><span>${v}</span></div>`;
+}
+function segmentsHtml(segments) {
+  if (!segments || !segments.length) return "";
+  return `<div class="sim-strip" title="按句中顺序比较与原声的相似度">${segments.map((v) => {
+    const pct = Math.max(6, Math.min(100, Number(v) || 0));
+    return `<i style="opacity:${(0.18 + pct / 125).toFixed(2)}"></i>`;
+  }).join("")}</div>`;
+}
+function tipsHtml(tips) {
+  if (!tips || !tips.length) return "";
+  return `<div class="score-tips">${tips.map((t) => `<p>· ${esc(t)}</p>`).join("")}</div>`;
 }
 
 /* ---------------- 听写 ---------------- */
@@ -262,6 +321,7 @@ function renderReviewPanel() {
     <div class="panel-card">
       <h3>整段复盘</h3>
       <p class="tip" id="reviewInfo"></p>
+      <p class="tip">停止后与整段原声做本地对齐，按句给出真实内容覆盖率。</p>
       <div class="rec-wrap">
         <button class="rec-btn" id="reviewBtn">录音</button>
         <div>

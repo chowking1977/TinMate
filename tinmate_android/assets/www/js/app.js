@@ -427,12 +427,18 @@ function renderSettings() {
       </div>
     </div>
     <div class="set-group">
-      <div class="set-row"><label>清空学习记录</label><button class="btn danger" id="btnClear">清空</button></div>
+      <div class="set-row"><label>导出学习数据</label><button class="btn" id="btnExportBackup">导出备份</button></div>
+      <div class="set-row"><label>导入备份</label><button class="btn" id="btnImportBackup">选择文件</button></div>
       <div class="set-row"><label>生词本</label><span class="muted">${Object.keys(P.vocab).length} 个词</span></div>
+      <div class="set-row"><label>清空学习记录</label><button class="btn danger" id="btnClear">清空</button></div>
+    </div>
+    <div class="install-card">
+      <h3>备份说明</h3>
+      <p>备份包含课程进度、学习时长、生词本和设置，不含音频文件。导入备份会覆盖当前数据。</p>
     </div>
     <div class="install-card">
       <h3>关于</h3>
-      <p>听伴 · 手机版，与电脑版共用同一套原创演示课程与 6 套母语音色。语音与字幕均随 APP 离线打包，不上传任何数据。</p>
+      <p>听伴 · 手机版，与电脑版共用同一套原创演示课程与 6 套母语音色。语音与字幕均随 APP 离线打包；跟读与整段复盘使用本地声学对比评分，录音不上传。</p>
     </div>`;
   $$("#themeSeg [data-theme]").forEach((btn) => btn.onclick = () => {
     applyTheme(btn.dataset.theme);
@@ -462,6 +468,8 @@ function renderSettings() {
     toast("已清空学习记录");
     renderSettings();
   };
+  $("#btnExportBackup").onclick = exportBackup;
+  $("#btnImportBackup").onclick = importBackup;
   const install = $("#btnInstall");
   if (install) install.onclick = () => {
     if (!deferredPrompt) return;
@@ -473,6 +481,116 @@ function renderSettings() {
     });
   };
 }
+
+/* ---------------- 备份与恢复 ---------------- */
+function backupName() {
+  const d = new Date();
+  return `听伴手机版_备份_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
+}
+
+function exportBackup() {
+  const payload = {
+    app: "tingmate-mobile",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    state: P,
+  };
+  const text = JSON.stringify(payload, null, 1);
+  const name = backupName();
+  if (IS_ANDROID_APP && window.TMApp && window.TMApp.exportBackup) {
+    try {
+      window.TMApp.exportBackup(text, name);
+      return;
+    } catch (e) { /* 回退到浏览器下载 */ }
+  }
+  try {
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+    toast("已导出备份文件");
+  } catch (e) {
+    toast(`导出失败：${e.message}`);
+  }
+}
+
+function importBackup() {
+  if (IS_ANDROID_APP && window.TMApp && window.TMApp.importBackup) {
+    try {
+      window.TMApp.importBackup();
+      return;
+    } catch (e) { /* 回退到文件选择 */ }
+  }
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  input.onchange = () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => applyBackupText(String(reader.result || ""));
+    reader.onerror = () => toast("读取备份失败");
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+function readBackupState(payload) {
+  const src = payload && payload.state ? payload.state : payload;
+  if (!src || typeof src !== "object") return null;
+  const settings = { ...DEFAULT_STATE.settings, ...(src.settings && typeof src.settings === "object" ? src.settings : {}) };
+  if (!["light", "warm", "dark"].includes(settings.theme)) settings.theme = "light";
+  if (!["both", "en", "zh", "hidden"].includes(settings.sub)) settings.sub = "both";
+  if (!Object.prototype.hasOwnProperty.call(VOICE_BY_KEY, settings.voice)) settings.voice = "aria";
+  const speed = Number(settings.speed);
+  settings.speed = [0.6, 0.75, 0.9, 1, 1.1, 1.25, 1.5].includes(speed) ? speed : 1;
+  return {
+    progress: src.progress && typeof src.progress === "object" ? src.progress : {},
+    daily: src.daily && typeof src.daily === "object" ? src.daily : {},
+    vocab: src.vocab && typeof src.vocab === "object" ? src.vocab : {},
+    settings,
+  };
+}
+
+function applyBackupText(text) {
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch (e) {
+    toast("备份文件不是有效的 JSON");
+    return;
+  }
+  const state = readBackupState(payload);
+  if (!state) {
+    toast("备份格式不正确");
+    return;
+  }
+  if (!confirm("导入备份会覆盖当前课程进度、学习数据和生词本，是否继续？")) return;
+  P = state;
+  saveState();
+  applyTheme(P.settings.theme || "light");
+  toast("备份已导入");
+  go("settings");
+  renderSettings();
+  renderHome();
+}
+
+window.TMBackupResult = function (kind, message) {
+  if (kind === "imported") {
+    let text = "";
+    try { text = window.TMApp.takeImportedBackup(); } catch (e) { /* noop */ }
+    if (text) applyBackupText(text);
+    else toast("没有读取到备份内容");
+  } else if (kind === "exported") {
+    toast("备份已导出");
+  } else if (kind === "failed") {
+    toast(message || "备份操作未完成");
+  }
+};
 
 /* ---------------- 初始化 ---------------- */
 function bindWordSheet() { /* 事件已委托，无需单独绑定 */ }
